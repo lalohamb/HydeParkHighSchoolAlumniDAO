@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { FileText, Plus, Filter, Clock, CheckCircle, XCircle, X } from 'lucide-react';
 import { useAccount } from 'wagmi';
 import { useVoteOnProposal, useGetVotingWeight, useGetNextProposalId, useCreateProposal } from '../hooks/useAlumniDAO';
+import { useMintSBT, useHasMinted } from '../hooks/useAlumniSBT';
 import { VoteType } from '../lib/contracts';
 
 interface Proposal {
@@ -23,12 +24,35 @@ export default function Proposals() {
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newProposalURI, setNewProposalURI] = useState('');
+  const [proposalTitle, setProposalTitle] = useState('');
+  const [proposalDescription, setProposalDescription] = useState('');
+  const [fundingAmount, setFundingAmount] = useState('');
+  const [recipientAddress, setRecipientAddress] = useState('');
+  const [createError, setCreateError] = useState('');
 
   const { address, isConnected } = useAccount();
   const { data: nextProposalId } = useGetNextProposalId();
   const { vote, isPending: isVoting } = useVoteOnProposal();
-  const { createProposal, isPending: isCreating } = useCreateProposal();
+  const { createProposal, isPending: isCreating, isConfirmed, error: createTxError } = useCreateProposal();
   const { data: votingWeight } = useGetVotingWeight(address);
+  const { mint, isPending: isMinting } = useMintSBT();
+  const { data: hasMinted } = useHasMinted(address);
+
+  // Close modal after successful creation
+  useEffect(() => {
+    if (isConfirmed) {
+      const timer = setTimeout(() => {
+        setShowCreateModal(false);
+        setNewProposalURI('');
+        setProposalTitle('');
+        setProposalDescription('');
+        setFundingAmount('');
+        setRecipientAddress('');
+        setCreateError('');
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isConfirmed]);
 
   useEffect(() => {
     // Mock data with different statuses
@@ -103,15 +127,32 @@ export default function Proposals() {
             {nextProposalId && (
               <p className="text-sm text-blue-600">Total Proposals: {nextProposalId.toString()}</p>
             )}
+            {isConnected && (
+              <div className="text-sm text-gray-600 space-y-1">
+                <p>SBT Status: {hasMinted ? '✅ Minted' : '❌ Not Minted'}</p>
+                <p>Voting Weight: {votingWeight?.toString() || '0'}</p>
+              </div>
+            )}
           </div>
           {isConnected && (
-            <button 
-              onClick={() => setShowCreateModal(true)}
-              className="mt-4 md:mt-0 inline-flex items-center space-x-2 px-6 py-3 bg-blue-900 hover:bg-blue-800 text-white rounded-lg font-semibold transition-colors shadow-md"
-            >
-              <Plus className="h-5 w-5" />
-              <span>Create Proposal</span>
-            </button>
+            <div className="flex gap-3">
+              {!hasMinted && (
+                <button 
+                  onClick={() => address && mint(address)}
+                  disabled={isMinting}
+                  className="mt-4 md:mt-0 px-4 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium transition-colors shadow-md disabled:opacity-50"
+                >
+                  {isMinting ? 'Minting...' : 'Mint SBT'}
+                </button>
+              )}
+              <button 
+                onClick={() => setShowCreateModal(true)}
+                className="mt-4 md:mt-0 inline-flex items-center space-x-2 px-6 py-3 bg-blue-900 hover:bg-blue-800 text-white rounded-lg font-semibold transition-colors shadow-md"
+              >
+                <Plus className="h-5 w-5" />
+                <span>Create Proposal</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -254,42 +295,158 @@ export default function Proposals() {
 
                 <form onSubmit={async (e) => {
                   e.preventDefault();
-                  try {
-                    createProposal(newProposalURI);
-                    setShowCreateModal(false);
-                    setNewProposalURI('');
-                  } catch (error) {
-                    console.error('Error creating proposal:', error);
+                  setCreateError('');
+                  
+                  // Check if user has Alumni SBT
+                  if (!votingWeight || votingWeight === 0n) {
+                    setCreateError('You need an Alumni SBT to create proposals');
+                    return;
                   }
+                  
+                  // Validate required fields
+                  if (!proposalTitle.trim()) {
+                    setCreateError('Title is required');
+                    return;
+                  }
+                  if (!proposalDescription.trim()) {
+                    setCreateError('Description is required');
+                    return;
+                  }
+                  
+                  // Validate funding fields
+                  if (fundingAmount && parseFloat(fundingAmount) > 0 && !recipientAddress.trim()) {
+                    setCreateError('Recipient address required when funding is requested');
+                    return;
+                  }
+                  
+                  // Use URI if provided, otherwise create structured data URI
+                  let uri = newProposalURI;
+                  if (!uri) {
+                    const proposalData = {
+                      title: proposalTitle.trim(),
+                      description: proposalDescription.trim(),
+                      fundingAmount: fundingAmount ? parseFloat(fundingAmount) : 0,
+                      recipientAddress: recipientAddress.trim(),
+                      timestamp: Date.now(),
+                      version: '1.0'
+                    };
+                    uri = `data:application/json,${encodeURIComponent(JSON.stringify(proposalData))}`;
+                  } else if (!uri.startsWith('ipfs://') && !uri.startsWith('data:')) {
+                    setCreateError('URI must start with ipfs:// or data:');
+                    return;
+                  }
+                  
+                  createProposal(uri);
                 }} className="space-y-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Proposal URI
+                      Title *
                     </label>
                     <input
                       type="text"
                       required
+                      value={proposalTitle}
+                      onChange={(e) => setProposalTitle(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Enter proposal title"
+                      disabled={isCreating}
+                      maxLength={100}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Description *
+                    </label>
+                    <textarea
+                      required
+                      value={proposalDescription}
+                      onChange={(e) => setProposalDescription(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Describe your proposal in detail"
+                      disabled={isCreating}
+                      rows={4}
+                      maxLength={1000}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Funding Amount (ETH)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.001"
+                      value={fundingAmount}
+                      onChange={(e) => setFundingAmount(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="0.0 (leave empty if no funding needed)"
+                      disabled={isCreating}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Recipient Address (if funding required)
+                    </label>
+                    <input
+                      type="text"
+                      value={recipientAddress}
+                      onChange={(e) => setRecipientAddress(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="0x... (required if funding > 0)"
+                      disabled={isCreating}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Custom URI (Optional)
+                    </label>
+                    <input
+                      type="text"
                       value={newProposalURI}
                       onChange={(e) => setNewProposalURI(e.target.value)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter IPFS URI or data URI for proposal"
+                      placeholder="ipfs://... (leave empty to auto-generate)"
+                      disabled={isCreating}
                     />
+                    <p className="mt-1 text-xs text-gray-500">Leave empty to auto-generate from title and description</p>
+                    
+                    {createError && (
+                      <p className="mt-2 text-sm text-red-600">{createError}</p>
+                    )}
+                    {createTxError && (
+                      <p className="mt-2 text-sm text-red-600">Transaction failed: {createTxError.message}</p>
+                    )}
+                    {isConfirmed && (
+                      <p className="mt-2 text-sm text-green-600">Proposal created successfully!</p>
+                    )}
                   </div>
 
                   <div className="flex space-x-4 pt-4">
                     <button
                       type="button"
-                      onClick={() => setShowCreateModal(false)}
-                      className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-semibold transition-colors"
+                      onClick={() => {
+                        setShowCreateModal(false);
+                        setNewProposalURI('');
+                        setProposalTitle('');
+                        setProposalDescription('');
+                        setFundingAmount('');
+                        setRecipientAddress('');
+                        setCreateError('');
+                      }}
+                      disabled={isCreating}
+                      className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-semibold transition-colors disabled:opacity-50"
                     >
-                      Cancel
+                      {isConfirmed ? 'Close' : 'Cancel'}
                     </button>
                     <button
                       type="submit"
-                      disabled={isCreating}
+                      disabled={isCreating || isConfirmed}
                       className="flex-1 px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-lg font-semibold transition-colors disabled:opacity-50"
                     >
-                      {isCreating ? 'Creating...' : 'Create Proposal'}
+                      {isCreating ? 'Creating...' : isConfirmed ? 'Created!' : 'Create Proposal'}
                     </button>
                   </div>
                 </form>

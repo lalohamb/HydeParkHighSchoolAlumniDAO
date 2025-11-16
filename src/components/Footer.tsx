@@ -1,4 +1,4 @@
-import { GraduationCap, Twitter, Facebook, Linkedin, Mail, MapPin, Shield, FileText } from 'lucide-react';
+import { GraduationCap, Send, ExternalLink, Linkedin, Mail, MapPin, Shield, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function Footer() {
@@ -110,21 +110,26 @@ export default function Footer() {
             <h4 className="text-white font-semibold mb-4 text-sm">Connect With Us</h4>
             <div className="flex space-x-3">
               <a
-                href="#"
+                href="https://t.me/hp4life"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="p-3 bg-gray-800 hover:bg-blue-600 rounded-lg transition-all hover:scale-110"
-                aria-label="Twitter"
+                aria-label="Telegram"
               >
-                <Twitter className="h-5 w-5" />
+                <Send className="h-5 w-5" />
               </a>
               <a
-                href="#"
-                className="p-3 bg-gray-800 hover:bg-blue-600 rounded-lg transition-all hover:scale-110"
-                aria-label="Facebook"
+                href="https://hp4life.club"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3 bg-gray-800 hover:bg-purple-600 rounded-lg transition-all hover:scale-110 flex items-center space-x-1"
+                aria-label="hp4life.com"
               >
-                <Facebook className="h-5 w-5" />
+                <ExternalLink className="h-4 w-4" />
+                <span className="text-xs font-semibold">hp4life</span>
               </a>
               <a
-                href="#"
+                href="https://www.linkedin.com/groups/16015062/"
                 className="p-3 bg-gray-800 hover:bg-blue-600 rounded-lg transition-all hover:scale-110"
                 aria-label="LinkedIn"
               >

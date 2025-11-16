@@ -8,6 +8,9 @@ import Proposals from './pages/Proposals';
 import Treasury from './pages/Treasury';
 import Events from './pages/Events';
 import Scholarships from './pages/Scholarships';
+import Constitution from './pages/Constitution';
+import OperatingBylaws from './pages/OperatingBylaws';
+import SecurityPrivacy from './pages/SecurityPrivacy';
 
 function App() {
   return (
@@ -22,6 +25,9 @@ function App() {
           <Route path="/treasury" element={<Treasury />} />
           <Route path="/events" element={<Events />} />
           <Route path="/scholarships" element={<Scholarships />} />
+          <Route path="/constitution" element={<Constitution />} />
+          <Route path="/operating-bylaws" element={<OperatingBylaws />} />
+          <Route path="/security-privacy" element={<SecurityPrivacy />} />
         </Routes>
       </main>
       <Footer />
