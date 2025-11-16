@@ -88,22 +88,22 @@ export default function Footer() {
             <h4 className="text-white font-bold mb-6 text-lg">Governance</h4>
             <ul className="space-y-3 text-sm mb-6">
               <li>
-                <a href="#" className="hover:text-blue-400 transition-colors flex items-center space-x-2">
+                <Link to="/constitution" className="hover:text-blue-400 transition-colors flex items-center space-x-2">
                   <FileText className="h-4 w-4" />
                   <span>Constitution</span>
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#" className="hover:text-blue-400 transition-colors flex items-center space-x-2">
+                <Link to="/operating-bylaws" className="hover:text-blue-400 transition-colors flex items-center space-x-2">
                   <FileText className="h-4 w-4" />
                   <span>Operating Bylaws</span>
-                </a>
+                </Link>
               </li>
               <li>
-                <a href="#" className="hover:text-blue-400 transition-colors flex items-center space-x-2">
+                <Link to="/security-privacy" className="hover:text-blue-400 transition-colors flex items-center space-x-2">
                   <Shield className="h-4 w-4" />
                   <span>Security & Privacy</span>
-                </a>
+                </Link>
               </li>
             </ul>
 
